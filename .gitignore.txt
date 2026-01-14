@@ -1,0 +1,15 @@
+# Java/Maven
+target/
+*.class
+.mvn/
+.idea/
+*.iml
+
+# Node/React
+node_modules/
+dist/
+.env
+
+# OS
+.DS_Store
+Thumbs.db
