@@ -1,15 +1,20 @@
 spring:
   data:
     mongodb:
-      uri: mongodb://localhost:27017/airecommendationfitness
+      uri: mongodb://${MONGO_HOST:localhost}:27017/airecommendationfitness
       database: airecommendationfitness
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       group-id: activity-processor-group
       key-deserializer:  org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      # One activity can take minutes when Gemini is slow, so keep polls small
+      max-poll-records: 5
+      # Without a committed offset, start with the oldest activity instead of skipping it
+      auto-offset-reset: earliest
       properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
         spring.json.use.type.headers: false
         spring.json.value.default.type: com.fitness.aiservice.model.Actvity
         spring.json.trusted.packages: "*"
@@ -30,6 +35,6 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true

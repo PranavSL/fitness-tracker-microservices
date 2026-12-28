@@ -1,37 +1,29 @@
 import { createSlice } from '@reduxjs/toolkit'
 
+// Starts empty on purpose: AuthProvider owns the session, and a token left over
+// in localStorage may already be expired.
+const initialState = { user: null, token: null, userId: null }
 
 const authSlice = createSlice({
   name: 'auth',
-  initialState:{
-    user: JSON.parse(localStorage.getItem('user'))||null,
-    token: localStorage.getItem('token')||null,
-    userId: localStorage.getItem('userI')||null,
-    userId: localStorage.getItem('userId')||null,
-  },
+  initialState,
   reducers: {
-    setCredentials: (state,action)=> {
-        state.user=action.payload.user;
-        state.token = action.payload.token;
-        state.userId = action.payload.user.sub;
+    setCredentials: (state, action) => {
+      const { user, token } = action.payload
+      state.user = user
+      state.token = token
+      state.userId = user.sub
 
-        localStorage.setItem('token', action.payload.token);
-        localStorage.setItem('user', JSON.stringify(action.payload.user));
-        localStorage.setItem('userId', action.payload.user.sub);
-
-        
-     
+      localStorage.setItem('token', token)
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('userId', user.sub)
     },
-    logout: (state) => {
-        state.user= null;
-        state.token = null;
-        state.userId = null;
-
-        localStorage.removeItem('token', action.payload.token);
-        localStorage.removeItem('user', JSON.stringify(action.payload.user));
-        localStorage.removeItem('userId', action.payload.user.sub);
+    logout: () => {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      localStorage.removeItem('userId')
+      return initialState
     },
-    
   },
 })
 

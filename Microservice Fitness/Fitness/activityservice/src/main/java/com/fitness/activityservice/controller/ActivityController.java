@@ -4,6 +4,7 @@ package com.fitness.activityservice.controller;
 import com.fitness.activityservice.dto.ActivityRequest;
 import com.fitness.activityservice.dto.ActivityResponse;
 import com.fitness.activityservice.services.ActivityService;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,10 +20,9 @@ public class ActivityController {
 
 
     @PostMapping
-    public ResponseEntity<ActivityResponse> trackActivity(@RequestBody ActivityRequest activityRequest, @RequestHeader("X-User-ID") String userId )
+    public ResponseEntity<ActivityResponse> trackActivity(@Valid @RequestBody ActivityRequest activityRequest, @RequestHeader("X-User-ID") String userId )
     {
-        activityRequest.setUserId(userId);
-        return ResponseEntity.ok(activityService.trackActivity(activityRequest));
+        return ResponseEntity.ok(activityService.trackActivity(userId, activityRequest));
     }
 
     @GetMapping

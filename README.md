@@ -1,75 +1,76 @@
-# AI-Powered Fitness Tracker: Full-Stack Microservices
+# Fitness Tracker
 
-An advanced, full-stack fitness application built with a **Microservices Architecture**. This project leverages **Spring Boot**, **React**, and **Generative AI** to provide users with personalized, data-driven fitness insights and workout recommendations.
+[![CI](https://github.com/PranavSL/fitness-tracker-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/PranavSL/fitness-tracker-microservices/actions/workflows/ci.yml)
 
-## 🚀 Key Features
+Log a workout and get AI feedback on it. The backend is a set of Spring Boot microservices, the frontend is React.
 
-* **AI Fitness Analysis**: Integrates a Generative AI model to analyze user activity data (duration, calories, activity type) and generate tailored health insights.
-* **Asynchronous Processing**: Uses **Apache Kafka** to handle event-driven communication between the Activity Service and the AI Service for high-performance analysis.
-* **Secure Authentication**: Implements **Keycloak** with **OAuth2** and **OpenID Connect (OIDC)** for robust identity management and secure API access.
-* **Scalable Architecture**: Built using **Spring Cloud** components including **Eureka Server** for service discovery and **Spring Cloud Gateway** for centralized request routing.
-* **Real-time Dashboard**: A modern, responsive frontend built with **React** and **Vite**, featuring state management via **Redux**.
+![Activity overview](docs/activities.png)
 
-## 🛠️ Tech Stack
+## How it works
 
-### Backend (Java/Spring Boot)
-* **Microservices**: Spring Boot 3.x
-* **Service Discovery**: Netflix Eureka
-* **API Gateway**: Spring Cloud Gateway
-* **Messaging**: Apache Kafka (Asynchronous communication)
-* **Security**: Keycloak, OAuth2, JWT
-* **AI Integration**: Gemini AI (via Google Generative AI API)
-* **Databases**: MongoDB (Activity/AI logs) & MySQL (User data)
+```mermaid
+flowchart LR
+    UI[React frontend] -->|sign in, PKCE| KC[Keycloak]
+    UI -->|JWT| GW[API gateway]
+    GW --> US[User service]
+    GW --> AS[Activity service]
+    GW --> AI[AI service]
+    US --> PG[(PostgreSQL)]
+    AS --> M1[(MongoDB)]
+    AS -->|activity-events| K{{Kafka}}
+    K --> AI
+    AI --> G[Gemini API]
+    AI --> M2[(MongoDB)]
+    K -.-> DLT{{activity-events.DLT}}
+```
 
-### Frontend (React)
-* **Framework**: React.js (Vite)
-* **State Management**: Redux Toolkit
-* **Styling**: Tailwind CSS
+1. The gateway checks the Keycloak token, creates the user profile on the first request, and passes the user id on to the services.
+2. The activity service saves the workout, publishes it to Kafka and answers right away.
+3. The AI service reads the event, asks Gemini for feedback and stores the result. The frontend polls until it is there.
 
----
+The services find each other through Eureka and get their settings from a Spring Cloud Config server.
 
-## 🏗️ Architecture Overview
+## Run it
 
-The system follows a distributed architecture to ensure scalability and fault tolerance:
-1.  **Gateway Service**: The entry point for all client requests.
-2.  **User Service**: Manages user profiles and authentication status.
-3.  **Activity Service**: Records physical activities and publishes events to Kafka.
-4.  **AI Service**: Consumes Kafka events, calls the Gemini AI API, and stores fitness recommendations in MongoDB.
-5.  **Config Server**: Centralized configuration management for all services.
+You need Docker.
 
----
+```bash
+cp .env.example .env    # optional: add a Gemini API key
+docker compose up --build
+```
 
-## 🤖 AI Analysis Features
+The first build downloads all dependencies and takes a while. Once the containers are up, the services need about a minute to find each other.
 
-The core "AI Service" transforms raw data into actionable advice. When an activity is logged, the AI generates:
-* **Pace Analysis**: Evaluates if your speed is optimal for your fitness goals.
-* **Caloric Insights**: Breaks down the efficiency of the energy burned.
-* **Workout Suggestions**: Recommends "next steps," such as progressive endurance jogs or interval training.
-* **Safety Guidelines**: Provides dynamic safety tips based on the intensity of the workout.
+| What | Where | Login |
+|---|---|---|
+| App | http://localhost:5173 | `demo` / `demo`, or register |
+| Eureka dashboard | http://localhost:8761 | |
+| Keycloak admin | http://localhost:8181 | `admin` / `admin` |
 
----
+Without a Gemini key the app works, but shows generic feedback. These logins are for local use only.
 
-## 🚦 Getting Started
+## Tests
 
-### Prerequisites
-* Java 21+
-* Node.js & npm
-* Docker (for Kafka & Keycloak)
-* Gemini AI API Key
+```bash
+cd "Microservice Fitness/Fitness/activityservice"
+./mvnw test
+```
 
-### Installation & Run Order
-To ensure the microservices communicate correctly, start them in this order:
+This works the same way in every service. Docker must be running, otherwise the Testcontainers tests are skipped. They cover PostgreSQL (including the schema migration), MongoDB and Kafka. The AI service's retry and dead-letter handling runs against an embedded Kafka broker. GitHub Actions runs everything on each push.
 
-1.  **Infrastructure**: Start MongoDB, MySQL, Kafka, and Keycloak.
-2.  **Eureka Server**: Start the discovery service (Port 8761).
-3.  **Config Server**: Ensure all configurations are loaded.
-4.  **Microservices**: Start `user-service`, `activity-service`, and `ai-service`.
-5.  **Gateway**: Start the `gateway-service` (Port 8080/8222).
-6.  **Frontend**: 
-    ```bash
-    cd frontend
-    npm install
-    npm run dev
-    ```
+## Design decisions
 
----
+- **Kafka between activity and AI service.** Gemini can take seconds or be down. Saving a workout doesn't depend on it.
+- **Retries, then a dead-letter topic.** A failed AI call is retried twice with growing pauses. After that the user gets generic feedback, and the event is kept in `activity-events.DLT` so it can be replayed. Rejected requests, such as a wrong API key, are not retried.
+- **Safe redelivery.** Feedback is stored under the activity's id, so processing an event twice overwrites instead of duplicating.
+- **The user id comes from the token.** The gateway overwrites any `X-User-ID` header sent by a client. The services behind it trust that header, so Docker Compose doesn't publish their ports.
+- **No passwords in the app.** Keycloak stores the credentials. The user service only keeps profile data.
+
+### Known limits
+
+- An activity is saved before it is published. If Kafka is down at that moment, the activity is kept but gets no feedback. An outbox table would close that gap.
+- The frontend polls for feedback. Server-sent events would avoid the extra requests.
+
+## Tech stack
+
+Java 21, Spring Boot 3.5, Spring Cloud (Gateway, Config, Eureka), Kafka, PostgreSQL, MongoDB, Keycloak, Flyway, React 19, Material UI, JUnit, Testcontainers, Docker, GitHub Actions

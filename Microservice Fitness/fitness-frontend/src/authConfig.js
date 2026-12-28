@@ -4,5 +4,7 @@ export const authConfig = {
   tokenEndpoint: 'http://localhost:8181/realms/fitness-app/protocol/openid-connect/token',
   redirectUri: 'http://localhost:5173',
   scope: 'openid profile email offline_access',
+  // Show our own start page first instead of redirecting to Keycloak immediately.
+  autoLogin: false,
   onRefreshTokenExpire: (event) => event.logIn(),
 }

@@ -15,6 +15,12 @@ public class UserController {
 
     private UserService userService;
 
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getOwnProfile(@RequestHeader("X-User-ID") String keycloakId)
+    {
+        return ResponseEntity.ok(userService.getProfileByKeycloakId(keycloakId));
+    }
+
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponse> getUserProfile(@PathVariable String userId)
     {

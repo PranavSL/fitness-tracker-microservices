@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [activityservice, aiservice, configserver, eureka, gateway, userservice]
+    defaults:
+      run:
+        working-directory: Microservice Fitness/Fitness/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: Microservice Fitness/Fitness/${{ matrix.service }}/pom.xml
+      # Testcontainers uses the Docker daemon that comes with the runner
+      - run: sh ./mvnw -B verify
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Microservice Fitness/fitness-frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Microservice Fitness/fitness-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

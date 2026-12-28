@@ -3,9 +3,12 @@ package com.fitness.activityservice.services;
 import com.fitness.activityservice.ActivityRepository;
 import com.fitness.activityservice.dto.ActivityRequest;
 import com.fitness.activityservice.dto.ActivityResponse;
+import com.fitness.activityservice.exception.UnknownUserException;
 import com.fitness.activityservice.model.Actvity;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +16,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ActivityService {
 
@@ -23,17 +27,14 @@ public class ActivityService {
     @Value("${kafka.topic.name}")
     private String topicName;
 
-    public ActivityResponse trackActivity(ActivityRequest activityRequest) {
+    public ActivityResponse trackActivity(String userId, ActivityRequest activityRequest) {
 
 
-        boolean isValid = userValidationService.validateUser(activityRequest.getUserId());
-
-        if(!isValid)
-        {
-            throw new RuntimeException("Invalid User: "+activityRequest.getUserId());
+        if (!userValidationService.validateUser(userId)) {
+            throw new UnknownUserException("Unknown user");
         }
         Actvity actvity = Actvity.builder()
-                .userId(activityRequest.getUserId())
+                .userId(userId)
                 .type(activityRequest.getType())
                 .caloriesBurned(activityRequest.getCaloriesBurned())
                 .startTime(activityRequest.getStartTime())
@@ -45,15 +46,22 @@ public class ActivityService {
 
         Actvity savedActivity = activityRepository.save(actvity);
 
-        try {
-            kafkaTemplate.send(topicName,savedActivity.getUserId(),savedActivity);
-
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
+        publish(savedActivity);
         return mapToResponse(savedActivity);
+    }
+
+    /** The activity is already saved, so a Kafka problem is logged and must not fail the request. */
+    private void publish(Actvity activity) {
+        try {
+            kafkaTemplate.send(topicName, activity.getUserId(), activity)
+                    .whenComplete((result, ex) -> {
+                        if (ex != null) {
+                            log.error("Could not publish activity {}", activity.getId(), ex);
+                        }
+                    });
+        } catch (KafkaException e) {
+            log.error("Could not publish activity {}", activity.getId(), e);
+        }
     }
 
     private ActivityResponse mapToResponse(Actvity savedActivity) {

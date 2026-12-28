@@ -3,58 +3,39 @@ package com.fitness.gateway.user;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
+import org.springframework.web.reactive.function.client.WebClientException;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class UserService {
-    public final WebClient userServiceWebClient;
+
+    private final WebClient userServiceWebClient;
+
     public Mono<Boolean> validateUser(String userId) {
         return userServiceWebClient.get()
                 .uri("/api/users/{userId}/validate", userId)
                 .retrieve()
                 .bodyToMono(Boolean.class)
-                .onErrorResume(WebClientResponseException.class, e -> {
-                    if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
-                        return Mono.error(
-                                new RuntimeException("User not found: " + userId)
-                        );
-                    }
-                    else if (e.getStatusCode() == HttpStatus.BAD_REQUEST) {
-                        return Mono.error(
-                                new RuntimeException("Invalid userId: " + userId)
-                        );
-                    }
-
-                    return Mono.error(
-                            new RuntimeException("Unexpected error for userId: " + userId)
-                    );
-                });
+                .onErrorMap(WebClientException.class, this::unavailable);
     }
 
     public Mono<UserResponse> registerUser(RegisterRequest request) {
-        log.info("calling user registration for {}",request.getEmail());
+        log.info("Registering user {}", request.getKeycloakId());
         return userServiceWebClient.post()
                 .uri("/api/users/register")
                 .bodyValue(request)
                 .retrieve()
                 .bodyToMono(UserResponse.class)
-                .onErrorResume(WebClientResponseException.class, e -> {
+                .onErrorMap(WebClientException.class, this::unavailable);
+    }
 
-                    if (e.getStatusCode() == HttpStatus.BAD_REQUEST) {
-                        return Mono.error(
-                                new RuntimeException("Bad Request " + e.getMessage())
-                        );
-                    }
-
-                    return Mono.error(
-                            new RuntimeException("Unexpected error for userId: " + e.getMessage())
-                    );
-                });
+    private ResponseStatusException unavailable(Throwable cause) {
+        log.error("Call to user-service failed", cause);
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User service is unavailable", cause);
     }
 }
