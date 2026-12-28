@@ -5,7 +5,7 @@ const StartPage = ({ onLogin, loading, error }) => (
     <Stack spacing={3} sx={{ alignItems: 'flex-start', py: 6 }}>
       <Typography variant="h1">Fitness Tracker</Typography>
       <Typography sx={{ fontSize: '1.125rem', color: 'text.secondary', maxWidth: '46ch' }}>
-        Log your workouts and get AI feedback on each one: what went well, what to improve, and what to do next.
+        Track what you eat and how you train in one place. Take a photo of your plate to estimate its calories, and get feedback on every workout.
       </Typography>
       {error && <Alert severity="error">Sign-in didn’t complete: {error}</Alert>}
       <Button variant="contained" size="large" onClick={onLogin} loading={loading}>

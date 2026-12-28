@@ -30,6 +30,10 @@ spring:
               uri: lb://AI-SERVICE
               predicates:
                 - Path=/api/recommendations/**
+            - id: nutrition-service
+              uri: lb://NUTRITION-SERVICE
+              predicates:
+                - Path=/api/meals/**,/api/nutrition/**
 
 eureka:
   client:

@@ -1,7 +1,6 @@
 # Java/Maven
 target/
 *.class
-.mvn/
 .idea/
 *.iml
 
