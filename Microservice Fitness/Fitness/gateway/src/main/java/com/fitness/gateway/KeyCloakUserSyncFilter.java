@@ -2,88 +2,63 @@ package com.fitness.gateway;
 
 import com.fitness.gateway.user.RegisterRequest;
 import com.fitness.gateway.user.UserService;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
-import java.text.ParseException;
-
+/**
+ * Creates a user-service profile on a Keycloak user's first request and tells the downstream
+ * services who is calling. The id always comes from the verified token: any X-User-ID header
+ * sent by the client is overwritten or removed.
+ */
 @Component
-@Slf4j
 @RequiredArgsConstructor
 public class KeyCloakUserSyncFilter implements WebFilter {
 
+    static final String USER_ID_HEADER = "X-User-ID";
+
     private final UserService userService;
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String userId =  exchange.getRequest().getHeaders().getFirst("X-User-ID");
-        String token = exchange.getRequest().getHeaders().getFirst("Authorization");
-        RegisterRequest request = getUserDetails(token);
-        if(userId==null)
-        {
-            userId = request.getKeycloakId();
-        }
-
-        if(userId!=null && token!=null)
-        {
-            String finalUserId = userId;
-            String finalUserId1 = userId;
-            String finalUserId2 = userId;
-            return userService.validateUser(userId)
-                    .flatMap(exist -> {
-                        if(!exist){
-                            if(request!=null){
-                                return userService.registerUser(request)
-                                        .then(Mono.empty());
-                            }
-                            else {
-                                return Mono.empty();
-                            }
-                        }
-                        else {
-                            log.info("User already exits, skip sync");
-                            return Mono.empty();
-                        }
-                    })
-                    .then(Mono.defer(()->{
-                        ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                                .header("X-User-ID", finalUserId2)
-                                .build();
-                        return chain.filter(exchange.mutate().request(mutatedRequest).build());
-                    }));
-        }
-
-
-
-        return chain.filter(exchange);
+        return exchange.getPrincipal()
+                .ofType(JwtAuthenticationToken.class)
+                .map(JwtAuthenticationToken::getToken)
+                .flatMap(jwt -> syncUser(jwt).thenReturn(withUserId(exchange, jwt.getSubject())))
+                .defaultIfEmpty(withoutUserId(exchange))
+                .flatMap(chain::filter);
     }
 
-    private RegisterRequest getUserDetails(String token) {
-        try {
-            String tokenWithoutBearer = token.replace("Bearer","").trim();
-            SignedJWT signedJWT = SignedJWT.parse(tokenWithoutBearer);
-            JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+    private Mono<Void> syncUser(Jwt jwt) {
+        return userService.validateUser(jwt.getSubject())
+                .flatMap(exists -> exists
+                        ? Mono.empty()
+                        : userService.registerUser(toRegisterRequest(jwt)).then());
+    }
 
-            RegisterRequest registerRequest = new RegisterRequest();
-            registerRequest.setEmail(claims.getStringClaim("email"));
-            registerRequest.setKeycloakId(claims.getStringClaim("sub"));
-            registerRequest.setPassword("dummy@123");
-            registerRequest.setFirstName(claims.getStringClaim("given_name"));
-            registerRequest.setLastName(claims.getStringClaim("family_name"));
+    private RegisterRequest toRegisterRequest(Jwt jwt) {
+        RegisterRequest request = new RegisterRequest();
+        request.setKeycloakId(jwt.getSubject());
+        request.setEmail(jwt.getClaimAsString("email"));
+        request.setFirstName(jwt.getClaimAsString("given_name"));
+        request.setLastName(jwt.getClaimAsString("family_name"));
+        return request;
+    }
 
-            return registerRequest;
+    private ServerWebExchange withUserId(ServerWebExchange exchange, String userId) {
+        return exchange.mutate()
+                .request(request -> request.headers(headers -> headers.set(USER_ID_HEADER, userId)))
+                .build();
+    }
 
-
-        } catch (ParseException e) {
-            throw new RuntimeException(e);
-        }
+    private ServerWebExchange withoutUserId(ServerWebExchange exchange) {
+        return exchange.mutate()
+                .request(request -> request.headers(headers -> headers.remove(USER_ID_HEADER)))
+                .build();
     }
 }

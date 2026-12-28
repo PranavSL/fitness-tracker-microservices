@@ -1,7 +1,9 @@
 package com.fitness.aiservice.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fitness.aiservice.exception.AiResponseException;
 import com.fitness.aiservice.model.Actvity;
 import com.fitness.aiservice.model.Recommendation;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +25,7 @@ public class ActivityAiService {
     public Recommendation generateRecommendation(Actvity actvity){
         String prompt = createPromptForActivity(actvity);
         String aiResponse = geminiService.getRecommendations(prompt);
-        log.info("Response from AI {}" , aiResponse);
+        log.debug("Response from AI {}" , aiResponse);
         return processAIResponse(actvity,aiResponse);
     }
 
@@ -32,19 +34,21 @@ public class ActivityAiService {
             ObjectMapper mapper = new ObjectMapper();
             JsonNode rootNode = mapper.readTree(aiResponse);
             JsonNode textNode = rootNode.path("candidates")
-                    .get(0)
+                    .path(0)
                     .path("content")
                     .path("parts")
-                    .get(0)
+                    .path(0)
                     .path("text");
 
             String jsonContent = textNode.asText()
                     .replaceAll("```json\\n","")
                     .replaceAll("\\n```","")
                     .trim();
-//            log.info("Response from Cleaned AI {}" , jsonContent);
             JsonNode analysisJson= mapper.readTree(jsonContent);
             JsonNode analysisNode = analysisJson.path("analysis");
+            if (!analysisNode.isObject()) {
+                throw new AiResponseException("AI response has no analysis", null);
+            }
             StringBuilder fullAnalysis = new StringBuilder();
             addAnalysisSection(fullAnalysis,analysisNode,"overall","Overall:");
             addAnalysisSection(fullAnalysis,analysisNode,"pace","Pace:");
@@ -57,9 +61,10 @@ public class ActivityAiService {
 
 
             return Recommendation.builder()
+                    .id(actvity.getId()) // same id as the activity, so a redelivered message overwrites
                     .activityId(actvity.getId())
                     .userId(actvity.getUserId())
-                    .type(actvity.getType().toString())
+                    .type(String.valueOf(actvity.getType()))
                     .recommendation(fullAnalysis.toString().trim())
                     .suggestions(suggestions)
                     .safety(safety)
@@ -67,21 +72,19 @@ public class ActivityAiService {
                     .createdAt(LocalDateTime.now())
                     .build();
 
-        }catch (Exception e)
-
-        {
-            e.printStackTrace();
-            return createDefaultRecommendation(actvity);
+        } catch (JsonProcessingException e) {
+            throw new AiResponseException("AI response is not valid JSON", e);
         }
 
     }
 
-    private Recommendation createDefaultRecommendation(Actvity actvity) {
-
+    /** Shown when the AI service stays unavailable. */
+    public Recommendation createDefaultRecommendation(Actvity actvity) {
         return Recommendation.builder()
+                .id(actvity.getId())
                 .activityId(actvity.getId())
                 .userId(actvity.getUserId())
-                .type(actvity.getType().toString())
+                .type(String.valueOf(actvity.getType()))
                 .recommendation("Unable to generate detailed Analysis")
                 .suggestions(Collections.singletonList("Continue with your current Routine"))
                 .safety(Collections.singletonList("Consider consulting a fitness consultant"))

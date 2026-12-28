@@ -3,6 +3,7 @@ package com.fitness.userservice.services;
 import com.fitness.userservice.UserRepository;
 import com.fitness.userservice.dto.RegisterRequest;
 import com.fitness.userservice.dto.UserResponse;
+import com.fitness.userservice.exception.UserNotFoundException;
 import com.fitness.userservice.models.User;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,60 +14,47 @@ public class UserService {
 
     private final UserRepository userRepository;
 
+    /** Idempotent: a known email returns the existing profile. */
     public UserResponse register(RegisterRequest request) {
-
-        if(userRepository.existsByEmail(request.getEmail())){
-            User existingUser= userRepository.findByEmail(request.getEmail());
-
-            UserResponse userResponse = new UserResponse();
-            userResponse.setId(existingUser.getId());
-            userResponse.setPassword(existingUser.getPassword());
-            userResponse.setEmail(existingUser.getEmail());
-            userResponse.setFirstName(existingUser.getFirstName());
-            userResponse.setLastName(existingUser.getLastName());
-            userResponse.setCreatedAt(existingUser.getCreatedAt());
-            userResponse.setUpdatedAt(existingUser.getUpdatedAt());
-            return userResponse;
-        }
-
-        User user = new User();
-        user.setEmail(request.getEmail());
-        user.setFirstName(request.getFirstName());
-        user.setKeycloakId(request.getKeycloakId());
-        user.setLastName(request.getLastName());
-        user.setPassword(request.getPassword());
-
-        User savedUser= userRepository.save(user);
-
-        UserResponse userResponse = new UserResponse();
-        userResponse.setId(savedUser.getId());
-        userResponse.setPassword(savedUser.getPassword());
-        userResponse.setEmail(savedUser.getEmail());
-        userResponse.setKeycloakId(savedUser.getKeycloakId());
-        userResponse.setFirstName(savedUser.getFirstName());
-        userResponse.setLastName(savedUser.getLastName());
-        userResponse.setCreatedAt(savedUser.getCreatedAt());
-        userResponse.setUpdatedAt(savedUser.getUpdatedAt());
-        return userResponse;
+        return userRepository.findByEmail(request.getEmail())
+                .map(this::toResponse)
+                .orElseGet(() -> toResponse(createUser(request)));
     }
 
     public UserResponse getUserProfile(String userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(()->new RuntimeException("User Does not exists"));
+        return userRepository.findById(userId)
+                .map(this::toResponse)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+    }
 
-        UserResponse userResponse = new UserResponse();
-        userResponse.setId(user.getId());
-        userResponse.setPassword(user.getPassword());
-        userResponse.setEmail(user.getEmail());
-        userResponse.setFirstName(user.getFirstName());
-        userResponse.setLastName(user.getLastName());
-        userResponse.setCreatedAt(user.getCreatedAt());
-        userResponse.setUpdatedAt(user.getUpdatedAt());
-
-        return userResponse;
+    public UserResponse getProfileByKeycloakId(String keycloakId) {
+        return userRepository.findByKeycloakId(keycloakId)
+                .map(this::toResponse)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
     }
 
     public Boolean existByUserId(String userId) {
         return userRepository.existsByKeycloakId(userId);
+    }
+
+    private User createUser(RegisterRequest request) {
+        User user = new User();
+        user.setEmail(request.getEmail());
+        user.setKeycloakId(request.getKeycloakId());
+        user.setFirstName(request.getFirstName());
+        user.setLastName(request.getLastName());
+        return userRepository.save(user);
+    }
+
+    private UserResponse toResponse(User user) {
+        UserResponse response = new UserResponse();
+        response.setId(user.getId());
+        response.setEmail(user.getEmail());
+        response.setKeycloakId(user.getKeycloakId());
+        response.setFirstName(user.getFirstName());
+        response.setLastName(user.getLastName());
+        response.setCreatedAt(user.getCreatedAt());
+        response.setUpdatedAt(user.getUpdatedAt());
+        return response;
     }
 }
