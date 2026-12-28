@@ -4,6 +4,12 @@
 
 Track what you eat and how you train in one place. Take a photo of your plate to estimate its calories and macros, log your workouts, and see what is left for the day. The backend is a set of Spring Boot microservices, the frontend is React.
 
+## Demo
+
+https://github.com/user-attachments/assets/f4a9cf0b-3fe5-4b0e-b534-0d67a34d1972
+
+
+
 ![Daily view with calories, protein, meals and workouts](docs/today.png)
 
 ## How it works
