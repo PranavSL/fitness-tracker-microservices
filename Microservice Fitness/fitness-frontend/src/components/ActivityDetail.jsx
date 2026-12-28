@@ -1,73 +1,68 @@
-import React, { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
-import { getActivityDetail } from '../services/api';
-import { Box, Card, CardContent, Divider, Typography } from '@mui/material';
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material'
+import BackIcon from '@mui/icons-material/ArrowBack'
+
+import { activityDate, activityType, formatDate } from '../activityTypes'
+import { errorMessage, getActivities } from '../services/api'
+import Recommendation from './Recommendation'
+
+const Metric = ({ label, value }) => (
+  <Box>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
+    <Typography sx={{ fontSize: '1.25rem', fontWeight: 650 }}>{value}</Typography>
+  </Box>
+)
 
 const ActivityDetail = () => {
-  const { id } = useParams();
-  const [activity, setActivity] = useState(null);
-  const [recommendation, setRecommendation] = useState(null);
+  const { id } = useParams()
+  const [activity, setActivity] = useState(null)
+  const [error, setError] = useState(null)
 
+  // The activity service has no GET /activities/{id} yet, so look it up in the list.
   useEffect(() => {
-    const fetchActivityDetail = async () => {
-      try {
-        const response = await getActivityDetail(id);
-        setActivity(response.data);
-        setRecommendation(response.data.recommendation);
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    getActivities()
+      .then((response) => {
+        const found = response.data.find((item) => item.id === id)
+        if (found) setActivity(found)
+        else setError('This activity doesn’t exist or belongs to another account.')
+      })
+      .catch((err) => setError(errorMessage(err)))
+  }, [id])
 
-    fetchActivityDetail();
-  }, [id]);
+  const { label, Icon } = activityType(activity?.type)
+  const metrics = activity?.additionalMetrics ?? {}
 
-  if (!activity) {
-    return <Typography>Loading...</Typography>
-  }
   return (
-    <Box sx={{ maxWidth: 800, mx: 'auto', p: 2 }}>
-            <Card sx={{ mb: 2 }}>
-                <CardContent>
-                    <Typography variant="h5" gutterBottom>Activity Details</Typography>
-                    <Typography>Type: {activity.type}</Typography>
-                    <Typography>Duration: {activity.duration} minutes</Typography>
-                    <Typography>Calories Burned: {activity.caloriesBurned}</Typography>
-                    <Typography>Date: {new Date(activity.createdAt).toLocaleString()}</Typography>
-                </CardContent>
-            </Card>
+    <Stack spacing={3}>
+      <Button component={Link} to="/activities" color="inherit" startIcon={<BackIcon />} sx={{ alignSelf: 'flex-start', ml: -1 }}>
+        Activities
+      </Button>
 
-            {recommendation && (
-                <Card>
-                    <CardContent>
-                        <Typography variant="h5" gutterBottom>AI Recommendation</Typography>
-                        <Typography variant="h6">Analysis</Typography>
-                        <Typography paragraph>{activity.recommendation}</Typography>
-                        
-                        <Divider sx={{ my: 2 }} />
-                        
-                        <Typography variant="h6">Improvements</Typography>
-                        {activity?.improvements?.map((improvement, index) => (
-                            <Typography key={index} paragraph>• {activity.improvements}</Typography>
-                        ))}
-                        
-                        <Divider sx={{ my: 2 }} />
-                        
-                        <Typography variant="h6">Suggestions</Typography>
-                        {activity?.suggestions?.map((suggestion, index) => (
-                            <Typography key={index} paragraph>• {suggestion}</Typography>
-                        ))}
-                        
-                        <Divider sx={{ my: 2 }} />
-                        
-                        <Typography variant="h6">Safety Guidelines</Typography>
-                        {activity?.safety?.map((safety, index) => (
-                            <Typography key={index} paragraph>• {safety}</Typography>
-                        ))}
-                    </CardContent>
-                </Card>
-            )}
-        </Box>
+      {error && <Alert severity="error">{error}</Alert>}
+      {!activity && !error && <Skeleton variant="rounded" height={160} />}
+
+      {activity && (
+        <>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+              <Icon sx={{ fontSize: 36, color: 'primary.main' }} />
+              <Box>
+                <Typography variant="h2" component="h1">{label}</Typography>
+                <Typography color="text.secondary">{formatDate(activityDate(activity))}</Typography>
+              </Box>
+            </Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 5, rowGap: 2 }}>
+              <Metric label="Duration" value={`${activity.duration ?? '–'} min`} />
+              <Metric label="Calories" value={`${activity.caloriesBurned ?? '–'} kcal`} />
+              {metrics.distanceKm && <Metric label="Distance" value={`${metrics.distanceKm} km`} />}
+              {metrics.averageHeartRate && <Metric label="Avg heart rate" value={`${metrics.averageHeartRate} bpm`} />}
+            </Box>
+          </Paper>
+          <Recommendation key={id} activityId={id} />
+        </>
+      )}
+    </Stack>
   )
 }
 

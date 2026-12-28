@@ -1,28 +1,25 @@
-import axios from "axios";
+import axios from 'axios'
 
-const API_URL  = 'http://localhost:8768/api'
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8768/api'
 
-const api = axios.create({
-    baseURL: API_URL
-});
+const api = axios.create({ baseURL: API_URL })
 
 api.interceptors.request.use((config) => {
-    const userId = localStorage.getItem('userId');
-    const token = localStorage.getItem('token');
-    if(token)
-    {
-        config.headers['Authorization'] =  `Bearer ${token}`;
-    }
+  const userId = localStorage.getItem('userId')
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`
+    config.headers['X-User-ID'] = userId
+  }
+  return config
+})
 
-    if(token)
-    {
-        config.headers['X-User-ID'] =  userId;
-    }
+export const getActivities = () => api.get('/activities')
+export const addActivity = (activity) => api.post('/activities', activity)
+export const getRecommendation = (activityId) => api.get(`/recommendations/activity/${activityId}`)
 
-    return config;
-});
-
-export const getActivities = () => api.get('/activities');
-export const addActivity = (activity) => api.post('/activities',activity);
-export const getActivityDetail = (id) => api.get(`/recommendations/activity/${id}`);
- 
+export const errorMessage = (error) => {
+  if (error.response?.status === 401) return 'Your session has expired. Sign out and sign in again.'
+  if (!error.response) return 'The server can’t be reached. Check that the backend is running, then try again.'
+  return 'The server couldn’t complete the request. Try again in a moment.'
+}
