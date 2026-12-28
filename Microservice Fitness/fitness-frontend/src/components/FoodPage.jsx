@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 
@@ -9,7 +10,8 @@ import MealForm from './MealForm'
 import MealList from './MealList'
 
 const FoodPage = () => {
-  const [date, setDate] = useState(today())
+  const location = useLocation()
+  const [date, setDate] = useState(location.state?.date ?? today())
   const [loaded, setLoaded] = useState(null)
   const [error, setError] = useState(null)
   const [formOpen, setFormOpen] = useState(false)

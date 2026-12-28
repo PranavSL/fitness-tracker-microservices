@@ -8,9 +8,11 @@ import ActivitiesPage from './components/ActivitiesPage'
 import ActivityDetail from './components/ActivityDetail'
 import FoodPage from './components/FoodPage'
 import StartPage from './components/StartPage'
+import TodayPage from './components/TodayPage'
 import { logout, setCredentials } from './store/authSlice'
 
 const NAV = [
+  { to: '/today', label: 'Today' },
   { to: '/activities', label: 'Activities' },
   { to: '/food', label: 'Food' },
 ]
@@ -49,7 +51,7 @@ function App() {
       <AppBar position="static" color="transparent" elevation={0} sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
         <Container maxWidth="md">
           <Toolbar disableGutters>
-            <Typography component={Link} to="/activities" variant="h3" noWrap sx={{ color: 'text.primary', textDecoration: 'none', mr: 3, display: { xs: 'none', sm: 'block' } }}>
+            <Typography component={Link} to="/today" variant="h3" noWrap sx={{ color: 'text.primary', textDecoration: 'none', mr: 3, display: { xs: 'none', sm: 'block' } }}>
               Fitness Tracker
             </Typography>
             <Box component="nav" aria-label="Main" sx={{ display: 'flex', gap: 0.5, flexGrow: 1, ml: { xs: -1, sm: 0 } }}>
@@ -69,8 +71,9 @@ function App() {
           <Routes>
             <Route path="/activities" element={<ActivitiesPage />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
+            <Route path="/today" element={<TodayPage />} />
             <Route path="/food" element={<FoodPage />} />
-            <Route path="*" element={<Navigate to="/activities" replace />} />
+            <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>
         </Container>
       </Box>

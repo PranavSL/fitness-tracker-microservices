@@ -34,3 +34,7 @@ export const estimateMeal = (photo, description) => {
   if (description) form.append('description', description)
   return api.post('/meals/estimate', form)
 }
+
+export const getDaily = (date) => api.get('/nutrition/daily', { params: { date } })
+export const getDailyTip = (date) => api.get('/nutrition/daily/tip', { params: { date } })
+export const saveGoals = (goals) => api.put('/nutrition/goals', goals)

@@ -4,6 +4,17 @@ spring:
       uri: mongodb://${MONGO_HOST:localhost}:27017/nutrition
       database: nutrition
       auto-index-creation: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: nutrition-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.fitness.nutritionservice.dto.ActivityEvent
   servlet:
     multipart:
       # The service itself rejects photos over 5 MB with a clear message.
@@ -11,6 +22,10 @@ spring:
       max-request-size: 11MB
       # Keep uploads in memory, so photos never reach the disk.
       file-size-threshold: 11MB
+
+kafka:
+  topic:
+    name: activity-events
 
 gemini:
   api:
