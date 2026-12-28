@@ -1,0 +1,28 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_HOST:localhost}:27017/nutrition
+      database: nutrition
+      auto-index-creation: true
+  servlet:
+    multipart:
+      # The service itself rejects photos over 5 MB with a clear message.
+      max-file-size: 10MB
+      max-request-size: 11MB
+      # Keep uploads in memory, so photos never reach the disk.
+      file-size-threshold: 11MB
+
+gemini:
+  api:
+    url: ${GEMINI_URL}
+    key: ${GEMINI_KEY}
+
+server:
+  port: 8084
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true

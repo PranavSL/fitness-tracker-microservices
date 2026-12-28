@@ -93,6 +93,16 @@ services:
       GEMINI_URL: ${GEMINI_URL:-https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent}
       GEMINI_KEY: ${GEMINI_KEY:-}
 
+  nutritionservice:
+    <<: *service
+    build: { <<: *build, args: { SERVICE: nutritionservice } }
+    environment:
+      <<: *env
+      MONGO_HOST: mongo
+      # Someone waits for the estimate, so this uses the faster model
+      GEMINI_URL: ${MEAL_GEMINI_URL:-https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent}
+      GEMINI_KEY: ${GEMINI_KEY:-}
+
   gateway:
     <<: *service
     build: { <<: *build, args: { SERVICE: gateway } }

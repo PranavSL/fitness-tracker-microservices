@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [activityservice, aiservice, configserver, eureka, gateway, userservice]
+        service: [activityservice, aiservice, configserver, eureka, gateway, nutritionservice, userservice]
     defaults:
       run:
         working-directory: Microservice Fitness/Fitness/${{ matrix.service }}
